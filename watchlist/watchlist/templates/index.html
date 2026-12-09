@@ -1,0 +1,339 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Watchlist</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;700;800&display=swap">
+<style>
+  :root {
+    --paper: #e9edf0;
+    --board: #f7f9fa;
+    --ink: #16212b;
+    --muted: #5a6a77;
+    --rule: #c9d2d9;
+    --up: #0b7a5b;
+    --down: #b42342;
+    --flat: #5a6a77;
+    --focus: #1d5fd1;
+    --font: "Schibsted Grotesk", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html { background: var(--paper); }
+  body {
+    margin: 0; color: var(--ink); font-family: var(--font);
+    font-size: 16px; line-height: 1.45; font-variant-numeric: tabular-nums;
+  }
+  .wrap { max-width: 880px; margin: 0 auto; padding: 40px 20px 72px; }
+
+  header { display: flex; flex-wrap: wrap; gap: 16px 24px; align-items: flex-end; justify-content: space-between; margin-bottom: 36px; }
+  h1 { margin: 0; font-size: clamp(2.4rem, 7vw, 3.6rem); line-height: 1; font-weight: 800; letter-spacing: -0.03em; }
+  .controls { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; color: var(--muted); font-size: 0.9rem; }
+  #status { min-width: 12ch; }
+
+  section { margin-bottom: 40px; }
+  h2 { margin: 0 0 12px; font-size: 1.25rem; font-weight: 700; letter-spacing: -0.01em; }
+
+  .add { position: relative; display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+
+  input, select, button { font: inherit; color: inherit; }
+  input, select {
+    height: 40px; padding: 0 12px; background: var(--board);
+    border: 1px solid var(--rule); border-radius: 6px;
+  }
+  input { flex: 1 1 220px; }
+  select { cursor: pointer; }
+  button { cursor: pointer; }
+  .btn {
+    height: 40px; padding: 0 16px; border: 0; border-radius: 6px;
+    background: var(--ink); color: var(--board); font-weight: 500;
+  }
+  .btn.quiet { background: transparent; color: var(--ink); border: 1px solid var(--rule); }
+  :focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+
+  .results {
+    position: absolute; top: 44px; left: 0; z-index: 5; width: min(420px, 100%);
+    margin: 0; padding: 4px; list-style: none; background: var(--board);
+    border: 1px solid var(--rule); border-radius: 6px;
+    box-shadow: 0 12px 28px rgba(22, 33, 43, 0.14);
+  }
+  .results button {
+    display: flex; gap: 10px; align-items: center; width: 100%; padding: 8px 10px;
+    background: none; border: 0; border-radius: 4px; text-align: left;
+  }
+  .results button:hover, .results button:focus-visible { background: var(--paper); }
+  .results img { width: 20px; height: 20px; border-radius: 50%; }
+  .results .sym { color: var(--muted); margin-left: auto; }
+
+  .ledger { margin: 0; padding: 0; list-style: none; background: var(--board); border: 1px solid var(--rule); border-radius: 8px; overflow: hidden; }
+  .row {
+    display: grid; align-items: center; gap: 12px 16px; padding: 14px 16px;
+    grid-template-columns: minmax(0, 1.4fr) 140px minmax(0, 1.1fr) 92px 32px;
+    border-top: 1px solid var(--rule);
+  }
+  .row:first-child { border-top: 0; }
+  .who { display: flex; gap: 12px; align-items: center; min-width: 0; }
+  .who img { width: 32px; height: 32px; border-radius: 50%; flex: none; }
+  .who .t { min-width: 0; }
+  .who strong { display: block; font-weight: 700; }
+  .who span { display: block; color: var(--muted); font-size: 0.85rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .price { font-size: 1.35rem; font-weight: 700; text-align: right; letter-spacing: -0.01em; }
+  .chg {
+    padding: 6px 0; border-radius: 4px; text-align: center; font-weight: 700; font-size: 0.9rem; color: #fff;
+  }
+  .chg.up { background: var(--up); } .chg.down { background: var(--down); } .chg.flat { background: var(--flat); }
+  .spark { display: block; width: 140px; height: 36px; }
+  .remove {
+    width: 32px; height: 32px; border: 0; border-radius: 4px; background: none;
+    color: var(--muted); font-size: 1.3rem; line-height: 1;
+  }
+  .remove:hover { background: var(--paper); color: var(--down); }
+
+  .empty, .loading { padding: 22px 16px; color: var(--muted); }
+  .problem { margin: 0 0 12px; padding: 10px 14px; border-left: 4px solid var(--down); background: var(--board); }
+  #notice:empty { display: none; }
+  #notice { margin-bottom: 16px; padding: 10px 14px; border-left: 4px solid var(--down); background: var(--board); }
+
+  footer { color: var(--muted); font-size: 0.85rem; }
+
+  @media (max-width: 640px) {
+    .row { grid-template-columns: minmax(0, 1fr) auto 32px; grid-template-areas: "who price rm" "spark chg chg"; }
+    .who { grid-area: who; } .price { grid-area: price; } .remove { grid-area: rm; }
+    .row > .spark-cell { grid-area: spark; } .chg { grid-area: chg; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Watchlist</h1>
+    <div class="controls">
+      <label>Crypto prices in
+        <select id="vs">
+          {% for v in vs_options %}<option value="{{ v }}">{{ v.upper() }}</option>{% endfor %}
+        </select>
+      </label>
+      <button class="btn quiet" id="refresh" type="button">Refresh</button>
+      <span id="status" role="status" aria-live="polite">Loading…</span>
+    </div>
+  </header>
+
+  <div id="notice" role="alert"></div>
+
+  <section aria-labelledby="crypto-h">
+    <h2 id="crypto-h">Crypto</h2>
+    <div class="add">
+      <input id="coin-q" type="search" placeholder="Search coins, like Cardano or DOGE" autocomplete="off" aria-label="Search for a coin to add">
+      <ul class="results" id="coin-results" hidden></ul>
+    </div>
+    <div id="crypto-problem"></div>
+    <ul class="ledger" id="crypto"><li class="loading">Loading prices…</li></ul>
+  </section>
+
+  <section aria-labelledby="fiat-h">
+    <h2 id="fiat-h">Currencies</h2>
+    <form class="add" id="fiat-form">
+      <select id="base" aria-label="From currency"></select>
+      <select id="quote" aria-label="To currency"></select>
+      <button class="btn" type="submit">Add pair</button>
+    </form>
+    <div id="fiat-problem"></div>
+    <ul class="ledger" id="fiat"><li class="loading">Loading rates…</li></ul>
+  </section>
+
+  <footer>
+    Crypto data from CoinGecko. Exchange rates are European Central Bank reference rates from Frankfurter, published on working days, so currency changes compare against the previous published day.
+  </footer>
+</div>
+
+<script>
+const $ = (s) => document.querySelector(s);
+const SVG = "http://www.w3.org/2000/svg";
+const REFRESH_MS = 60000;
+
+function h(tag, attrs = {}, ...kids) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k === "class") el.className = v;
+    else if (k.startsWith("on")) el.addEventListener(k.slice(2), v);
+    else el.setAttribute(k, v);
+  }
+  for (const kid of kids.flat()) if (kid != null) el.append(kid);
+  return el;
+}
+
+async function api(path, opts = {}) {
+  if (opts.body && typeof opts.body !== "string") {
+    opts = { ...opts, headers: { "Content-Type": "application/json" }, body: JSON.stringify(opts.body) };
+  }
+  const res = await fetch(path, opts);
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || "Something went wrong. Try again.");
+  return data;
+}
+
+function notify(message) { $("#notice").textContent = message || ""; }
+
+function money(v, cur) {
+  if (v == null) return "–";
+  const max = v >= 1 ? 2 : v >= 0.01 ? 4 : 8;
+  try {
+    return new Intl.NumberFormat(undefined, { style: "currency", currency: cur.toUpperCase(), minimumFractionDigits: 2, maximumFractionDigits: max }).format(v);
+  } catch { return v.toFixed(max); }
+}
+function rate(v) {
+  const max = v >= 100 ? 2 : v >= 1 ? 4 : 6;
+  return v.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: max });
+}
+
+function sparkline(points) {
+  const w = 140, ht = 36;
+  const svg = document.createElementNS(SVG, "svg");
+  svg.setAttribute("viewBox", `0 0 ${w} ${ht}`);
+  svg.setAttribute("class", "spark");
+  svg.setAttribute("aria-hidden", "true");
+  if (!points || points.length < 2) return svg;
+  const min = Math.min(...points), max = Math.max(...points), span = max - min || 1;
+  const d = points.map((p, i) => {
+    const x = (i / (points.length - 1)) * w;
+    const y = ht - 3 - ((p - min) / span) * (ht - 6);
+    return `${i ? "L" : "M"}${x.toFixed(1)} ${y.toFixed(1)}`;
+  }).join(" ");
+  const path = document.createElementNS(SVG, "path");
+  path.setAttribute("d", d);
+  path.setAttribute("fill", "none");
+  path.setAttribute("stroke-width", "2");
+  path.setAttribute("stroke-linejoin", "round");
+  path.setAttribute("stroke-linecap", "round");
+  path.setAttribute("stroke", points[points.length - 1] >= points[0] ? "var(--up)" : "var(--down)");
+  svg.append(path);
+  return svg;
+}
+
+function change(pct, label) {
+  if (pct == null) return h("div", { class: "chg flat", title: label }, "–");
+  const cls = pct > 0.005 ? "up" : pct < -0.005 ? "down" : "flat";
+  const sign = pct > 0 ? "+" : "";
+  return h("div", { class: `chg ${cls}`, title: label }, `${sign}${pct.toFixed(2)}%`);
+}
+
+function row({ image, title, subtitle, priceText, pct, pctLabel, spark, removeLabel, onRemove }) {
+  return h("li", { class: "row" },
+    h("div", { class: "who" },
+      image ? h("img", { src: image, alt: "", loading: "lazy" }) : null,
+      h("div", { class: "t" }, h("strong", {}, title), h("span", {}, subtitle))),
+    h("div", { class: "spark-cell" }, sparkline(spark)),
+    h("div", { class: "price" }, priceText),
+    change(pct, pctLabel),
+    h("button", { class: "remove", type: "button", "aria-label": removeLabel, title: "Remove", onclick: onRemove }, "×"));
+}
+
+function fill(listId, problemId, items, error, emptyText) {
+  const list = $(listId), problem = $(problemId);
+  problem.replaceChildren();
+  if (error) problem.append(h("p", { class: "problem" }, error));
+  if (items.length) list.replaceChildren(...items);
+  else if (error) list.replaceChildren();
+  else list.replaceChildren(h("li", { class: "empty" }, emptyText));
+}
+
+let timer;
+async function load() {
+  try {
+    const d = await api("/api/watchlist");
+    $("#vs").value = d.vs;
+    fill("#crypto", "#crypto-problem",
+      d.crypto.map((c) => row({
+        image: c.image, title: c.name, subtitle: c.symbol,
+        priceText: money(c.price, d.vs), pct: c.change, pctLabel: "Change in the last 24 hours",
+        spark: c.spark, removeLabel: `Remove ${c.name}`,
+        onRemove: () => remove(`/api/crypto/${encodeURIComponent(c.id)}`),
+      })),
+      d.errors.crypto, "No coins yet. Search above to add one.");
+    fill("#fiat", "#fiat-problem",
+      d.fiat.map((f) => row({
+        title: f.name, subtitle: f.detail,
+        priceText: rate(f.price), pct: f.change, pctLabel: "Change since the previous published day",
+        spark: f.spark, removeLabel: `Remove ${f.name}`,
+        onRemove: () => remove(`/api/fiat/${encodeURIComponent(f.id)}`),
+      })),
+      d.errors.fiat, "No pairs yet. Choose two currencies above to add one.");
+    notify("");
+    $("#status").textContent = "Updated " + new Date(d.updated).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  } catch (e) {
+    notify("Couldn't reach the watchlist server. Check that app.py is still running.");
+    $("#status").textContent = "Offline";
+  }
+  clearTimeout(timer);
+  timer = setTimeout(load, REFRESH_MS);
+}
+
+async function remove(path) {
+  try { await api(path, { method: "DELETE" }); await load(); }
+  catch (e) { notify(e.message); }
+}
+
+// Coin search
+let searchTimer, searchSeq = 0;
+const results = $("#coin-results");
+function closeResults() { results.hidden = true; results.replaceChildren(); }
+$("#coin-q").addEventListener("input", (e) => {
+  clearTimeout(searchTimer);
+  const q = e.target.value.trim();
+  if (q.length < 2) return closeResults();
+  searchTimer = setTimeout(async () => {
+    const seq = ++searchSeq;
+    try {
+      const coins = await api("/api/search?q=" + encodeURIComponent(q));
+      if (seq !== searchSeq) return;
+      results.replaceChildren(...(coins.length ? coins.map((c) =>
+        h("li", {}, h("button", { type: "button", onclick: () => addCoin(c.id) },
+          c.thumb ? h("img", { src: c.thumb, alt: "" }) : null, c.name, h("span", { class: "sym" }, c.symbol))))
+        : [h("li", { class: "empty" }, "No coins match that search.")]));
+      results.hidden = false;
+    } catch (err) { notify(err.message); closeResults(); }
+  }, 300);
+});
+document.addEventListener("click", (e) => { if (!e.target.closest(".add")) closeResults(); });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeResults(); });
+
+async function addCoin(id) {
+  try {
+    await api("/api/crypto", { method: "POST", body: { id } });
+    $("#coin-q").value = ""; closeResults(); notify(""); await load();
+  } catch (e) { notify(e.message); }
+}
+
+// Currency pairs
+$("#fiat-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  try {
+    await api("/api/fiat", { method: "POST", body: { base: $("#base").value, quote: $("#quote").value } });
+    notify(""); await load();
+  } catch (err) { notify(err.message); }
+});
+
+async function loadCurrencies() {
+  try {
+    const list = await api("/api/currencies");
+    for (const id of ["#base", "#quote"]) {
+      $(id).replaceChildren(...Object.entries(list).map(([code, name]) => h("option", { value: code }, `${code}, ${name}`)));
+    }
+    $("#base").value = "USD";
+    $("#quote").value = "EUR";
+  } catch (e) { notify(e.message); }
+}
+
+$("#vs").addEventListener("change", async (e) => {
+  try { await api("/api/vs", { method: "POST", body: { vs: e.target.value } }); await load(); }
+  catch (err) { notify(err.message); }
+});
+$("#refresh").addEventListener("click", load);
+
+loadCurrencies();
+load();
+</script>
+</body>
+</html>
